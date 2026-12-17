@@ -16,8 +16,9 @@ OBJS     := $(patsubst $(SRC_DIR)/%.c,$(BUILD_DIR)/%.o,$(wildcard $(SRC_DIR)/*.c
 OBJS     += $(patsubst $(SRC_DIR)/%.cpp,$(BUILD_DIR)/%.o,$(wildcard $(SRC_DIR)/*.cpp))
 DEPS     := $(patsubst %.o,%.d,$(OBJS))
 
-TARGET   := $(BUILD_DIR)/$(PROJECT)
-DEB_ROOT := $(BUILD_DIR)/deb-root
+TARGET    := $(BUILD_DIR)/$(PROJECT)
+DEB_ROOT  := $(BUILD_DIR)/deb-root
+ARCH_ROOT := $(BUILD_DIR)/arch
 
 Q := @
 E := $(Q)echo
@@ -48,6 +49,13 @@ deb: $(TARGET)
 	$(Q) install -Dm755 $< $(DEB_ROOT)/usr/bin/$(PROJECT)
 	$(Q) install -Dm644 DEBIAN/control $(DEB_ROOT)/DEBIAN/control
 	$(Q) dpkg-deb --root-owner-group --build $(DEB_ROOT) $(BUILD_DIR)
+
+arch: $(TARGET)
+	$(E) "  ARCH"
+	$(Q) install -Dm755 $< $(ARCH_ROOT)/$(PROJECT)
+	$(Q) install -Dm644 ARCH/PKGBUILD $(ARCH_ROOT)/PKGBUILD
+	$(Q) cd $(ARCH_ROOT) && makepkg --force --nodeps
+	$(Q) mv $(ARCH_ROOT)/*.pkg.tar.zst $(BUILD_DIR)/
 
 -include $(DEPS)
 

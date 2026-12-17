@@ -1,0 +1,22 @@
+pkgname=packetparser
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="Network packet parser"
+arch=('x86_64')
+
+depends=(
+    'gcc-libs'
+    'mariadb-libs'
+    'libpcap'
+)
+
+source=("$pkgname")
+
+sha256sums=('SKIP')
+
+options=('!debug')
+
+package() {
+    install -Dm755 "$srcdir/$pkgname" \
+        "$pkgdir/usr/bin/$pkgname"
+}
