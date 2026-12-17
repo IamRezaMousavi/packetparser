@@ -3,58 +3,52 @@ PROJECT := packetparser
 SRC_DIR   := src
 INC_DIR   := include
 BUILD_DIR := build
-
-MARIADB_CFLAGS := $(shell pkg-config --cflags libmariadb)
-MARIADB_LIBS   := $(shell pkg-config --libs libmariadb)
-PCAP_CFLAGS := $(shell pkg-config --cflags libpcap)
-PCAP_LIBS := $(shell pkg-config --libs libpcap)
-
+PACKAGES  := libmariadb libpcap
 
 CC       := cc
-CCX      := c++
-CFLAGS   := -O2 -Wall -Wextra $(MARIADB_CFLAGS) $(PCAP_CFLAGS)
+CXX      := c++
+CFLAGS   := -O2 -Wall -Wextra $(shell pkg-config --cflags $(PACKAGES))
 CXXFLAGS := $(CFLAGS) -std=c++20
 LDFLAGS  :=
-LIBS     := $(MARIADB_LIBS) $(PCAP_LIBS)
+LDLIBS   := $(shell pkg-config --libs $(PACKAGES))
 
-TARGETS := $(BUILD_DIR)/$(PROJECT)
+OBJS     := $(patsubst $(SRC_DIR)/%.c,$(BUILD_DIR)/%.o,$(wildcard $(SRC_DIR)/*.c))
+OBJS     += $(patsubst $(SRC_DIR)/%.cpp,$(BUILD_DIR)/%.o,$(wildcard $(SRC_DIR)/*.cpp))
+DEPS     := $(patsubst %.o,%.d,$(OBJS))
 
-C_SRCS   := $(wildcard $(SRC_DIR)/*.c)
-CPP_SRCS := $(wildcard $(SRC_DIR)/*.cpp)
-HDRS     := $(wildcard $(INC_DIR)/*.h $(INC_DIR)/*.hpp)
-
-C_OBJS   := $(patsubst $(SRC_DIR)/%.c,$(BUILD_DIR)/%.o,$(C_SRCS))
-CPP_OBJS := $(patsubst $(SRC_DIR)/%.cpp,$(BUILD_DIR)/%.o,$(CPP_SRCS))
-OBJS     := $(C_OBJS) $(CPP_OBJS)
-
-C_DEPS   := $(patsubst $(SRC_DIR)/%.c,$(BUILD_DIR)/%.d,$(C_SRCS))
-CPP_DEPS := $(patsubst $(SRC_DIR)/%.cpp,$(BUILD_DIR)/%.d,$(CPP_SRCS))
-DEPS     := $(C_DEPS) $(CPP_DEPS)
+TARGET   := $(BUILD_DIR)/$(PROJECT)
+DEB_ROOT := $(BUILD_DIR)/deb-root
 
 Q := @
 E := $(Q)echo
 
-all: prepare $(TARGETS)
+all: $(TARGET)
 
-prepare:
-	$(Q) mkdir -p $(BUILD_DIR)
+$(BUILD_DIR):
+	$(Q) mkdir -p $@
 
-$(TARGETS): $(OBJS)
+$(TARGET): $(OBJS)
 	$(E) "  LINK     " $@
-	$(Q) $(CCX) $(CFLAGS) $^ -o $@ $(LDFLAGS) $(LIBS)
+	$(Q) $(CXX) $(CXXFLAGS) $(LDFLAGS) -o $@ $^ $(LDLIBS)
 
-$(BUILD_DIR)/%.o: $(SRC_DIR)/%.c
+$(BUILD_DIR)/%.o: $(SRC_DIR)/%.c | $(BUILD_DIR)
 	$(E) "  CC       " $<
-	$(Q) $(CC) $(CFLAGS) -I$(INC_DIR) -MMD -MP -MF $(patsubst %.o,%.d,$@) -MT $@ -c $< -o $@
+	$(Q) $(CC) $(CFLAGS) -I$(INC_DIR) -MMD -MP -c $< -o $@
 
-$(BUILD_DIR)/%.o: $(SRC_DIR)/%.cpp
-	$(E) "  CCX      " $<
-	$(Q) $(CXX) $(CXXFLAGS) -I$(INC_DIR) -MMD -MP -MF $(patsubst %.o,%.d,$@) -MT $@ -c $< -o $@
+$(BUILD_DIR)/%.o: $(SRC_DIR)/%.cpp | $(BUILD_DIR)
+	$(E) "  CXX      " $<
+	$(Q) $(CXX) $(CXXFLAGS) -I$(INC_DIR) -MMD -MP -c $< -o $@
 
 clean:
 	$(E) "  CLEAN"
 	$(Q) rm -rf $(BUILD_DIR)
 
+deb: $(TARGET)
+	$(E) "  DEB"
+	$(Q) install -Dm755 $< $(DEB_ROOT)/usr/bin/$(PROJECT)
+	$(Q) install -Dm644 DEBIAN/control $(DEB_ROOT)/DEBIAN/control
+	$(Q) dpkg-deb --root-owner-group --build $(DEB_ROOT) $(BUILD_DIR)
+
 -include $(DEPS)
 
-.PHONY: all prepare clean
+.PHONY: all clean deb
